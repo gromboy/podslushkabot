@@ -162,17 +162,64 @@ def build_ban_keyboard(sender_h: str, banned: bool = False) -> InlineKeyboardMar
     return InlineKeyboardMarkup([[btn]])
 
 
+KNOWN_LINK_DOMAINS = (
+    "t.me", "telegram.me", "vk.com", "vk.cc", "youtube.com", "youtu.be",
+    "instagram.com", "tiktok.com", "twitter.com", "x.com", "github.com",
+    "ya.ru", "yandex.ru", "google.com", "rutube.ru", "twitch.tv",
+    "discord.gg", "discord.com", "ozon.ru", "wildberries.ru", "wb.ru", "avito.ru",
+)
+LINK_PATTERN = re.compile(
+    r"(?<![@\w])("
+    r"https?://[^\s]+"
+    r"|www\.[^\s]+"
+    r"|(?:" + "|".join(re.escape(d) for d in KNOWN_LINK_DOMAINS) + r")(?:/[^\s]*)?(?=$|[\s.,!?;:…'\"»”)\]}])"
+    r")",
+    re.IGNORECASE,
+)
+_CLOSING_TO_OPENING = {")": "(", "]": "[", "}": "{"}
+
+
+def _split_url_trailing(raw: str):
+    trailing = ""
+    while raw:
+        ch = raw[-1]
+        if ch in ".,!?;:…'\"»”":
+            trailing = ch + trailing
+            raw = raw[:-1]
+        elif ch in _CLOSING_TO_OPENING:
+            opener = _CLOSING_TO_OPENING[ch]
+            if raw.count(ch) > raw.count(opener):
+                trailing = ch + trailing
+                raw = raw[:-1]
+            else:
+                break
+        else:
+            break
+    return raw, trailing
+
+
 def links_slice(s):
-    pattern = r'(https?://[^\s]+|www\.[^\s]+|[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(?:/[^\s]*)?)'
     links = []
 
     def repl(match):
-        links.append(match.group(0))
-        return f'*link {len(links)}*'
+        raw = match.group(1)
+        url, trailing = _split_url_trailing(raw)
+        if not url:
+            return raw
+        idx = len(links)
+        links.append(url)
+        return f"\x00LINK_{idx}\x00{trailing}"
 
-    s = re.sub(pattern, repl, s)
-    formatted = [f'lnk{i + 1}: {link}' for i, link in enumerate(links)]
-    return s, '\n'.join(formatted)
+    replaced = LINK_PATTERN.sub(repl, s)
+    if not links:
+        return s, ""
+    if len(links) == 1:
+        replaced = replaced.replace("\x00LINK_0\x00", "[ссылка]")
+        return replaced, f"🔗 {links[0]}"
+    for idx in range(len(links)):
+        replaced = replaced.replace(f"\x00LINK_{idx}\x00", f"[ссылка {idx + 1}]")
+    formatted = [f"🔗 {idx + 1}. {url}" for idx, url in enumerate(links)]
+    return replaced, "\n".join(formatted)
 
 
 def load_users_data():

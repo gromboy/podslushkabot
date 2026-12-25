@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import io
 import math
+import os
 import random
 import threading
 from pathlib import Path
@@ -13,6 +14,19 @@ import httpx
 from PIL import Image, ImageDraw, ImageFont
 
 BASE_DIR = Path(__file__).resolve().parent
+
+
+def _resolve_data_dir() -> Path:
+    env_dir = os.getenv("DATA_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    data_mount = Path("/data")
+    if data_mount.is_dir() and os.access(data_mount, os.W_OK):
+        return data_mount
+    return BASE_DIR
+
+
+DATA_DIR = _resolve_data_dir()
 FONT_PATH = BASE_DIR / "Rubik.ttf"
 
 
@@ -23,7 +37,9 @@ def _load_font(size: int, weight: str = "Medium") -> ImageFont.FreeTypeFont:
     except (OSError, ValueError):
         pass
     return font
-EMOJI_CACHE_DIR = BASE_DIR / ".emoji_cache"
+
+
+EMOJI_CACHE_DIR = DATA_DIR / ".emoji_cache"
 APPLE_EMOJI_FONT_PATH = Path("/System/Library/Fonts/Apple Color Emoji.ttc")
 
 DEFAULT_THEME = "light"

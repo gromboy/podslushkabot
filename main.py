@@ -35,10 +35,23 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("podslushkabot")
 
 BASE_DIR = Path(__file__).resolve().parent
+
+
+def _resolve_data_dir() -> Path:
+    env_dir = os.getenv("DATA_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    data_mount = Path("/data")
+    if data_mount.is_dir() and os.access(data_mount, os.W_OK):
+        return data_mount
+    return BASE_DIR
+
+
+DATA_DIR = _resolve_data_dir()
 ENV_PATH = BASE_DIR / ".env"
-DATA_FILE = BASE_DIR / "users_data.json"
-SETTINGS_FILE = BASE_DIR / "settings.json"
-BANS_FILE = BASE_DIR / "bans.json"
+DATA_FILE = DATA_DIR / "users_data.json"
+SETTINGS_FILE = DATA_DIR / "settings.json"
+BANS_FILE = DATA_DIR / "bans.json"
 
 BAN_DURATION_SECONDS = 3 * 3600
 BROADCAST_CONCURRENCY = 10
@@ -114,6 +127,7 @@ def load_bans():
 
 
 def save_bans():
+    BANS_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(BANS_FILE, 'w', encoding='utf-8') as file:
         json.dump(bans, file, indent=4)
     logger.info('Bans saved (%d active)', len(bans))
@@ -233,6 +247,7 @@ def load_users_data():
 
 
 def save_users_data():
+    DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(DATA_FILE, 'w', encoding='utf-8') as file:
         json.dump(users_data, file, indent=4)
     log('Admins info saved')
@@ -257,6 +272,7 @@ def load_settings():
 
 
 def save_settings():
+    SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
     with open(SETTINGS_FILE, 'w', encoding='utf-8') as file:
         json.dump({"theme": settings["theme"]}, file, ensure_ascii=False, indent=4)
     log('Settings saved')
